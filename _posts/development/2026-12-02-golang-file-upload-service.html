@@ -1,0 +1,425 @@
+---
+layout: post
+title: "Golang으로 파일 업로드 서비스 개발"
+date: 2026-12-02T04:18:15+09:00
+categories: ["개발"]
+excerpt: "Go로 파일 업로드와 다운로드 링크 공유 서비스를 만들고 파일 형식과 크기를 검증한 과정을 정리하였다."
+---
+{% raw %}
+<div class="tistory-import"><h2 data-ke-size="size26">Go로 파일을 올리고 링크로 공유하는 웹 서비스를 만들어 보자</h2>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">친구에게 파일 하나를 보내려고 할 때를 생각해보자. 내 컴퓨터에 있는 파일은 상대방이 바로 열 수 없다.</p>
+<p data-ke-size="size16">어딘가에 파일을 올리고 상대방이 그 파일을 접근 할 수 있게 주소를 받아야한다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그래서 이번에는 Go로 작은 파일 공유 서비스를 만들어 보려고 한다. 웹 페이지에서 파일을 선택해서 올릴 수 있고</p>
+<p data-ke-size="size16">터미널의 curl 명령으로도 같은 작업을 할 수 있게 만들거다. 업로드가 끝나면 다운로드 주소를 돌려주게끔 만들것이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그런데 파일 업로드에는 문제가 한가지 있는데 서버가 사용자가 보낸 파일 이름과 형식 크기를 그대로 믿어도 될까?</p>
+<p data-ke-size="size16">이 부분을 확인을 해보면서 구현을 해보자!</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<div aria-label="파일 업로드 서비스 용어 표" role="region" style="max-width: 100%; overflow-x: auto;" tabindex="0"><table data-ke-align="alignLeft" data-ke-style="style15" style="display: table; width: 100%; min-width: 32rem; table-layout: fixed;">
+<tbody>
+<tr style="height: 21px;">
+<td><b>용어</b></td>
+<td><b>뜻</b></td>
+<td><b>하는 일</b></td>
+</tr>
+<tr style="height: 21px;">
+<td><span>서버</span></td>
+<td><span>요청을 받아 처리하는 프로그램</span></td>
+<td><span>파일을 받고 저장한 뒤 다운로드해 준다</span></td>
+</tr>
+<tr style="height: 21px;">
+<td><span>HTTP 요청</span></td>
+<td><span>브라우저나 </span>curl<span>이 서버에 보내는 메시지</span></td>
+<td><span>업로드할 파일을 전달한다</span></td>
+</tr>
+<tr style="height: 34px;">
+<td><span>MIME 타입</span></td>
+<td><span>파일 내용의 종류를 나타내는 값</span></td>
+<td><span>PNG인지 PDF인지 등을 확인할 때 참고함</span></td>
+</tr>
+<tr style="height: 32px;">
+<td><span>확장자</span></td>
+<td><span>파일 이름 끝의 </span>.png<span>, </span>.pdf<span> 같은 부분</span></td>
+<td><span>허용할 형식을 제한한다</span></td>
+</tr>
+<tr style="height: 21px;">
+<td><span>공유 ID</span></td>
+<td><span>파일을 찾기 위해 서버가 만드는 무작위 문자열</span></td>
+<td><span>다운로드 링크에 사용한다</span></td>
+</tr>
+</tbody>
+</table></div>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">여기서 중요한건 파일 이름과 <b>MIME</b> 타입 모두 업로드를 하는 사람이 보낸 정보라는 점. </p>
+<p data-ke-size="size16">이름이 photo.png 라고 해서 실제론 png 파일인건 아니기 때문이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignLeft" data-filename="ChatGPT 이미지 2026년 12월 2일 오전 01_12_18.png" data-ke-mobilestyle="widthOrigin" data-origin-height="1024" data-origin-width="1536"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-01.png" data-url="/assets/img/posts/golang-file-upload-service/image-01.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 1" data-filename="ChatGPT 이미지 2026년 12월 2일 오전 01_12_18.png" data-origin-height="1024" data-origin-width="1536" height="1024" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-01.png" width="824"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">웹 화면과 curl이 각각 별도의 업로드 기능을 쓰는건 아니다. 둘 다 같은 POST /upload 주소로 요청을 보낸다.</p>
+<p data-ke-size="size16">그래서 서버에선 업로드 로직을 한 번만 구현하면 된다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26">가장 작은 서버부터 시작해 보자</h2>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">먼저 Go 프로젝트를 만들고 브라우저에서 기본 페이지가 열리는질 확인해보자</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">powershell을 켜보자</p>
+<p data-ke-size="size16"> </p>
+<pre class="cpp" data-ke-language="cpp" data-ke-type="codeblock" id="code_1796142542893"><code>mkdir fileshare
+cd fileshare
+go mod init fileshare</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그리고 이 명령어를을 써줘서 fileshare 파일을 만들어줬고 go.mod라는 파일을 만들어줬다. 여기서 만약 go를 찾지 못한다면</p>
+<p data-ke-size="size16">설치를 해야한다는 뜻이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"><a href="https://go.dev/dl/" rel="noopener noreferrer" target="_blank">https://go.dev/dl/</a></p>
+<figure contenteditable="false" data-ke-align="alignCenter" data-ke-type="opengraph" data-og-description="" data-og-host="go.dev" data-og-image="https://blog.kakaocdn.net/dna/ZH0AM/dJMb8We4yOk/AAAAAAAAAAAAAAAAAAAAAH82ng3X8wIreWJlev3XeJJfpOvt074sK1vhHqZaLCva/img.jpg?credential=yqXZFxpELC7KVnFOS48ylbz2pIh7yKj8&amp;expires=1798729199&amp;allow_ip=&amp;allow_referer=&amp;signature=%2B%2B3GAGFf6lfwFAiJJKT4dKLnAoQ%3D" data-og-source-url="https://go.dev/dl/" data-og-title="All releases - The Go Programming Language" data-og-type="website" data-og-url="https://go.dev/dl/" id="og_1796142628759"><a data-source-url="https://go.dev/dl/" href="https://go.dev/dl/" rel="noopener" target="_blank">
+<div class="og-image" style="background-image: url('https://blog.kakaocdn.net/dna/ZH0AM/dJMb8We4yOk/AAAAAAAAAAAAAAAAAAAAAH82ng3X8wIreWJlev3XeJJfpOvt074sK1vhHqZaLCva/img.jpg?credential=yqXZFxpELC7KVnFOS48ylbz2pIh7yKj8&amp;expires=1798729199&amp;allow_ip=&amp;allow_referer=&amp;signature=%2B%2B3GAGFf6lfwFAiJJKT4dKLnAoQ%3D');"> </div>
+<div class="og-text">
+<p class="og-title" data-ke-size="size16">All releases - The Go Programming Language</p>
+<p class="og-desc" data-ke-size="size16"> </p>
+<p class="og-host" data-ke-size="size16">go.dev</p>
+</div>
+</a></figure>
+<p data-ke-size="size16">Go 공식 다운로드 페이지에서 Windows용 Installer(.msi)를 설치를 하면 잘 작동을 할것이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그리고 나서 main.go<span> 파일을 만들어보자</span></p>
+<p data-ke-size="size16"> </p>
+<pre class="cpp" data-ke-language="cpp" data-ke-type="codeblock" id="code_1796142879162"><code>notepad main.go</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그리고 메모장이 새 파일을 만들까요? 라고 물어본다면 예를 누르고 아래 코드를 전부 붙여넣자</p>
+<p data-ke-size="size16"> </p>
+<pre class="cpp" data-ke-language="cpp" data-ke-type="codeblock" id="code_1796142914474"><code>package main
+
+import (
+	"fmt"
+	"log"
+	"net/http"
+)
+
+func main() {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `&lt;!doctype html&gt;
+&lt;html lang="ko"&gt;
+&lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;title&gt;파일 공유 서비스&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;파일 공유 서비스&lt;/h1&gt;
+    &lt;p&gt;Go 서버가 정상적으로 실행되고 있습니다.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;`)
+	})
+
+	log.Println("http://localhost:8080 에서 서버 실행 중")
+	log.Fatal(http.ListenAndServe("127.0.0.1:8080", mux))
+}</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그리고 혹여나 main.go.txt로 저장될 우려가 있으니 PowerShell에서 dir 을 실행해서 main.go랑 go.mod가 있으면 된것이다.</p>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignCenter" data-ke-mobilestyle="widthOrigin" data-origin-height="488" data-origin-width="1212"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-02.png" data-url="/assets/img/posts/golang-file-upload-service/image-02.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 2" data-origin-height="488" data-origin-width="1212" height="488" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-02.png" width="1212"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">자 이제 같은 폴더에서 실행을 시켜보자.</p>
+<p data-ke-size="size16"> </p>
+<pre class="cpp" data-ke-language="cpp" data-ke-type="codeblock" id="code_1796143142677"><code>go run .</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이 명렁어를 치게 되면 시간이 지나면 다음과 같은 메시지가 나올거다.</p>
+<p data-ke-size="size16"> </p>
+<pre class="cpp" data-ke-language="cpp" data-ke-type="codeblock" id="code_1796143159951"><code>http://localhost:8080 에서 서버 실행 중</code></pre>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignCenter" data-ke-mobilestyle="widthOrigin" data-origin-height="98" data-origin-width="1258"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-03.png" data-url="/assets/img/posts/golang-file-upload-service/image-03.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 3" data-origin-height="98" data-origin-width="1258" height="98" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-03.png" width="1258"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">자 그러면 PowerShell 창을 닫지 말고 브라우저에서 메시지에 적힌 주소를 쳐보면</p>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignCenter" data-ke-mobilestyle="widthOrigin" data-origin-height="1540" data-origin-width="1282"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-04.png" data-url="/assets/img/posts/golang-file-upload-service/image-04.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 4" data-origin-height="1540" data-origin-width="1282" height="1540" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-04.png" width="1282"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이렇게 웹사이트가 정상 작동이 되는것을 확인 할 수 있다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이렇게 정상적인 구</p>
+<p data-ke-size="size16">구동 방법을 배웠으니 fileshare에 있는 파일들을 다 지워주고 미리 코드가 구현 되어있는 파일을 다운 받고 안에다가 옴겨주자</p>
+<p><figure class="fileblock" data-ke-align="alignLeft"><a class="" href="/assets/files/posts/golang-file-upload-service/fileshare.zip">
+<div class="image"></div>
+<div class="desc"><div class="filename"><span class="name">fileshare.zip</span></div>
+<div class="size">0.01MB</div>
+</div>
+</a></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignLeft" data-ke-mobilestyle="widthOrigin" data-origin-height="614" data-origin-width="1278"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-05.png" data-url="/assets/img/posts/golang-file-upload-service/image-05.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 5" data-origin-height="614" data-origin-width="1278" height="614" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-05.png" width="1278"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이렇게 하고 다음과 같은 명령어를 쳐보자</p>
+<p data-ke-size="size16"> </p>
+<pre class="cpp" data-ke-language="cpp" data-ke-type="codeblock" id="code_1796147122719"><code>cd C:\fileshare
+$env:UPLOAD_KEY = 'local-test-key-12345'
+go run .</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">KEY는 업로드 비밀번호로 설정한 local-test-key-12345를 넣은거고 성공을 하면 정상적으로 서버가 열릴것이다.</p>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignLeft" data-filename="blob" data-ke-mobilestyle="widthOrigin" data-origin-height="1560" data-origin-width="1438"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-06.png" data-url="/assets/img/posts/golang-file-upload-service/image-06.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 6" data-filename="blob" data-origin-height="1560" data-origin-width="1438" height="717" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-06.png" width="613"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이렇게 나오면 성공이다. </p>
+<p data-ke-size="size16">그럼 완성인가? 그건 또 아니다. localhost는 지금 사용 중인 컴퓨터를 가르키는거라 그래서 아직 다른 사람에게 보여주는 공개 주소는 아니다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26">/ 요청은 첫 화면을 보여준다</h2>
+<p data-ke-size="size16">main.go의 main 함수에서는 주소별로 처리 할 함수를 등록했다.</p>
+<p data-ke-size="size16"> </p>
+<pre class="go" data-ke-language="go" data-ke-type="codeblock" id="code_1796148626999"><code>mux := http.NewServeMux()
+mux.HandleFunc("GET /{$}", a.home)
+mux.HandleFunc("POST /upload", a.upload)
+mux.HandleFunc("GET /f/{name}", a.download)</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">GET /{$} 는 정확히 첫 화면(/)에 들어왔을때 home 함수를 실행한다. POST /uploda는 파일을 보낼때 실행되고 GET /f/{name}</p>
+<p data-ke-size="size16">은 공유 링크로 받을때 실행된다. GET, POST는 요청의 종류다 GET은 여기서 화면이나 파일을 받고 POST는 파일을 보내는데 사용한다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<div>
+<style>
+.px-http-demo {
+  max-width: 760px;
+  margin: 24px auto;
+  padding: 20px;
+  border: 1px solid #dbe4f0;
+  border-radius: 16px;
+  background: #f8fbff;
+  font-family: "Malgun Gothic", sans-serif;
+  color: #20304a;
+}
+.px-http-demo * { box-sizing: border-box; }
+.px-http-demo h3 { margin: 0 0 8px; font-size: 21px; }
+.px-http-demo .intro { margin: 0 0 18px; font-size: 14px; }
+.px-http-demo .card {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  background: white;
+}
+.px-http-demo .card strong { display: block; margin-bottom: 12px; }
+.px-http-demo .row {
+  display: grid;
+  grid-template-columns: 75px minmax(110px, 1fr) 75px;
+  gap: 6px;
+  align-items: center;
+}
+.px-http-demo .person,
+.px-http-demo .server {
+  padding: 12px 4px;
+  border-radius: 10px;
+  background: #eaf0f8;
+  text-align: center;
+  font-size: 12px;
+  font-weight: bold;
+}
+.px-http-demo .track {
+  position: relative;
+  height: 75px;
+  overflow: hidden;
+}
+.px-http-demo .track::before {
+  content: "";
+  position: absolute;
+  top: 36px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed #9eafc5;
+}
+.px-http-demo .request,
+.px-http-demo .response {
+  position: absolute;
+  width: 100px;
+  padding: 6px 2px;
+  border-radius: 20px;
+  color: white;
+  text-align: center;
+  font-size: 11px;
+  font-weight: bold;
+  white-space: nowrap;
+  opacity: 0;
+}
+.px-http-demo .request { top: 2px; left: 0; }
+.px-http-demo .response { bottom: 2px; right: 0; }
+.px-http-demo .get .request,
+.px-http-demo .get .response { background: #2563eb; }
+.px-http-demo .post .request,
+.px-http-demo .post .response { background: #e56b21; }
+.px-http-demo .get .request { animation: get-request 8s linear infinite; }
+.px-http-demo .get .response { animation: get-response 8s linear infinite; }
+.px-http-demo .post .request { animation: post-request 8s linear infinite; }
+.px-http-demo .post .response { animation: post-response 8s linear infinite; }
+.px-http-demo .explain { margin: 10px 0 0; font-size: 13px; line-height: 1.6; }
+
+@keyframes get-request {
+  0%, 3% { left: 0; opacity: 0; }
+  8% { opacity: 1; }
+  22% { left: calc(100% - 100px); opacity: 1; }
+  26%, 100% { left: calc(100% - 100px); opacity: 0; }
+}
+@keyframes get-response {
+  0%, 27% { right: 0; opacity: 0; }
+  31% { opacity: 1; }
+  45% { right: calc(100% - 100px); opacity: 1; }
+  49%, 100% { right: calc(100% - 100px); opacity: 0; }
+}
+@keyframes post-request {
+  0%, 52% { left: 0; opacity: 0; }
+  56% { opacity: 1; }
+  72% { left: calc(100% - 100px); opacity: 1; }
+  76%, 100% { left: calc(100% - 100px); opacity: 0; }
+}
+@keyframes post-response {
+  0%, 77% { right: 0; opacity: 0; }
+  81% { opacity: 1; }
+  94% { right: calc(100% - 100px); opacity: 1; }
+  98%, 100% { right: calc(100% - 100px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .px-http-demo .request,
+  .px-http-demo .response {
+    animation: none;
+    opacity: 1;
+  }
+}
+</style>
+</div>
+<div class="px-http-demo">
+<h3 data-ke-size="size23">GET과 POST는 어떤 차이일까?</h3>
+<p class="intro" data-ke-size="size16">먼저 GET이 움직이고, 이어서 POST가 움직인다.</p>
+<div class="card get"><b>GET: 화면이나 파일을 요청</b>
+<div class="row">
+<div class="person">💻<br/>브라우저</div>
+<div class="track"><span class="request">GET /</span> <span class="response">HTML 화면</span></div>
+<div class="server">🖥️<br/>Go 서버</div>
+</div>
+<p class="explain" data-ke-size="size16">브라우저가 첫 화면을 요청하면 서버가 HTML을 돌려준다. 공유 링크로 파일을 받을 때도 GET을 사용한다.</p>
+</div>
+<div class="card post"><b>POST: 파일을 보내서 처리 요청</b>
+<div class="row">
+<div class="person">💻<br/>브라우저</div>
+<div class="track"><span class="request">POST /upload</span> <span class="response">공유 링크</span></div>
+<div class="server">🖥️<br/>Go 서버</div>
+</div>
+<p class="explain" data-ke-size="size16">브라우저가 파일을 보내면 서버가 저장한 뒤 공유 링크를 돌려준다.</p>
+</div>
+</div>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26">파일을 올려 보자</h2>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">업로드 화면에서 파일과 비밀번호를 입력하고 버튼을 누르면 브라우저가 /upload로 요청을 보낸다. Go 서버는 요청을 받은 뒤 파일을 읽기 전에 크기를 제한했다.</p>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignCenter" data-ke-mobilestyle="widthOrigin" data-origin-height="1302" data-origin-width="2878"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-07.png" data-url="/assets/img/posts/golang-file-upload-service/image-07.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 7" data-origin-height="1302" data-origin-width="2878" height="1302" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-07.png" width="2878"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<pre class="go" data-ke-language="go" data-ke-type="codeblock" id="code_1796150048042"><code>r.Body = http.MaxBytesReader(w, r.Body, maxRequestSize)
+if err := r.ParseMultipartForm(1 &lt;&lt; 20); err != nil {
+    // 크기를 초과하거나 올바르지 않은 요청을 거부한다.
+}</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">여기서 MaxBytesReader는 요청 전체의 크기를 제한한다. ParseMultipartForm의 1 &lt;&lt; 20은 약 1 MiB를 메모리에 보관하겠다는 기준이지 전체 업로드 크기 제한은 아니다. 그래서 둘을 구분을 잘 해야한다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">서버는 업로드 비밀번호를 확인을 하고 파일이 한 개인지 검사를 한다. 현재 허용된 확장자는 .png , .jpg, .pdf, .txt다.</p>
+<h2 data-ke-size="size26"> </h2>
+<h2 data-ke-size="size26">이름이 PNG라면 실제 내용도 PNG일까?</h2>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">photo.png라는 이름만 보고 PNG라고 판단하면 안 된다. 파일 이름은 업로드하는 쪽에서 마음대로 정할 수 있기 때문이다. 서버는 파일의 앞부분을 읽어 종류를 감지하고 확장자에 기대하는 종류와 비교한다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<pre class="go" data-ke-language="go" data-ke-type="codeblock" id="code_1796150540112"><code>detectedType := strings.SplitN(http.DetectContentType(head[:n]), ";", 2)[0]
+if detectedType != wantedType {
+    http.Error(w, "확장자와 파일 내용이 일치하지 않습니다", http.StatusBadRequest)
+    return
+}</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">다만 이 검사는 파일 앞부분을 이용한다. 파일 전체가 악성인지 판별하는 기능은 아니다. 그래서 허용 형식을 적게 두고, 업로드 크기와 권한도 함께 제한한다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26">왜 파일 이름을 새로 만들까?</h2>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">사용자가 ../다른폴더/파일 같은 경로를 보낼 수도 있다. 그 이름을 그대로 저장 경로에 붙이면 서버가 의도하지 않은 위치를 건드릴 수 있다. 이 프로젝트는 파일 이름에서 경로 구분자와 제어 문자를 거부하고, 실제 저장 이름은 서버가 무작위로 만들었다.</p>
+<p data-ke-size="size16"> </p>
+<pre class="go" data-ke-language="go" data-ke-type="codeblock" id="code_1796150787339"><code>var bytes [16]byte
+rand.Read(bytes[:])
+storedName := hex.EncodeToString(bytes[:]) + ext</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">실제 코드에서는 rand.Read의 오류도 확인한다. 16바이트 난수를 16진수로 표현하면 32자리 ID가 된다. 서버는 이 이름으로 업로드 폴더에 새 파일을 만들고, 이미 같은 이름의 파일이 있으면 덮어쓰지 않는다. 공유 링크는 이 저장 이름을 사용한다.</p>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26"> </h2>
+<h2 data-ke-size="size26">curl로도 올려 보자</h2>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">PowerShell의 다른 창에서 테스트용 텍스트 파일을 만들고 업로드하자. PowerShell에는 curl 별칭이 있을 수 있으므로 `curl.exe`를 사용할 예정이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">아래 명령어를 다른 powershell을 열어서 쳐보자</p>
+<p data-ke-size="size16"> </p>
+<pre class="go" data-ke-language="go" data-ke-type="codeblock" id="code_1796152157068"><code>cd C:\fileshare
+  $env:UPLOAD_KEY = 'local-test-key-12345'
+  Set-Content -LiteralPath sample.txt -Value 'Hello from Go' -Encoding utf8
+  $url = curl.exe -fsS -H "X-Upload-Key: $env:UPLOAD_KEY" -F "file=@sample.txt" http://localhost:8080/upload
+  $url</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignLeft" data-ke-mobilestyle="widthOrigin" data-origin-height="272" data-origin-width="2306"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-08.png" data-url="/assets/img/posts/golang-file-upload-service/image-08.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 8" data-origin-height="272" data-origin-width="2306" height="99" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-08.png" width="843"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">-F "file=@sample.txt"는 sample.txt 파일을 file이라는 이름의 폼 항목으로 보낸다는 뜻이다. X-Upload-Key 헤더에는 업로드 비밀번호를 넣는다. 성공하면 $url에 공유 링크가 담긴다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그리고 이제 그 링크로 파일을 다시 내려받아보자</p>
+<p data-ke-size="size16"> </p>
+<pre class="go" data-ke-language="go" data-ke-type="codeblock" id="code_1796152387776"><code>curl.exe -fL -o downloaded.txt $url.Trim()
+Get-FileHash sample.txt, downloaded.txt -Algorithm SHA256</code></pre>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p><figure class="imageblock alignCenter" data-ke-mobilestyle="widthOrigin" data-origin-height="442" data-origin-width="2202"><span data-phocus="/assets/img/posts/golang-file-upload-service/image-09.png" data-url="/assets/img/posts/golang-file-upload-service/image-09.png"><img alt="Go 파일 업로드 서비스 개발 실습 화면 9" data-origin-height="442" data-origin-width="2202" height="442" loading="lazy" src="/assets/img/posts/golang-file-upload-service/image-09.png" width="2202"/></span></figure>
+</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">두 SHA-256 값이 같다면 내려받은 파일의 내용이 원본과 같다. 이것은 단순히 링크가 열린다는 것보다 더 분명한 확인 방법이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26">외부에서 접속을 하려면?</h2>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">지금 주소는 localhost는 내 컴퓨터만 가리킨다. 외부에서 접속 할 수 있는 서버에서 Go 프로그램을 실행 하고 도메인과 HTTPS를 연결도 해야한다. 그리고 배포시에 PUBLIC_BASE_URL을 실제로 HTTPS 주소로 지정한다. 서버가 이 값으로 공유 링크를 만들어 주기 때문이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26">마치며</h2>
+<p data-ke-size="size14"><br/><br/>이번에 가장 중요하게 본 것은 파일을 저장하는 한 줄보다 사용자가 보낸 정보를 어디까지 믿을 수 있는지였다. 파일 이름, 확장자, MIME 타입, 크기를 각각 확인하고 서버가 직접 저장 이름을 만들었다.<br/><br/>현재 버전은 공유 링크를 아는 사람이 파일을 받을 수 있으며, 링크 만료와 삭제 기능은 없다. 전체 저장 용량과 업로드 횟수 제한도 추가할 계획이다. 따라서 민감한 파일을 올리는 용도로 사용하지 않는다.</p></div>
+{% endraw %}
