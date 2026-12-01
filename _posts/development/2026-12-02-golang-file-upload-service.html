@@ -207,115 +207,69 @@ mux.HandleFunc("GET /f/{name}", a.download)</code></pre>
 <div>
 <style>
 .px-http-demo {
-  max-width: 760px;
-  margin: 24px auto;
-  padding: 20px;
-  border: 1px solid #dbe4f0;
-  border-radius: 16px;
-  background: #f8fbff;
-  font-family: "Malgun Gothic", sans-serif;
-  color: #20304a;
+  max-width: 760px; margin: 24px auto; padding: 20px;
+  border: 1px solid #dbe4f0; border-radius: 16px;
+  background: #f8fbff; color: #20304a;
+  font-family: inherit; line-height: 1.7;
 }
 .px-http-demo * { box-sizing: border-box; }
-.px-http-demo h3 { margin: 0 0 8px; font-size: 21px; }
-.px-http-demo .intro { margin: 0 0 18px; font-size: 14px; }
-.px-http-demo .card {
-  margin-top: 12px;
-  padding: 14px;
-  border: 1px solid #dbe4f0;
-  border-radius: 12px;
-  background: white;
+.prose .px-http-demo h3 { margin: 0 0 8px; color: #20304a; font-size: 21px; line-height: 1.5; }
+.prose .px-http-demo .demo-intro { display: block; margin: 0 0 12px; padding: 0; border: 0; min-height: 0; font-size: 14px; }
+.px-http-demo .animation-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12px; cursor: pointer; }
+.px-http-demo .animation-toggle input { margin: 0; accent-color: #2563eb; }
+.px-http-demo .card { margin-top: 12px; padding: 14px; border: 1px solid #dbe4f0; border-radius: 12px; background: #fff; }
+.px-http-demo .card > b { display: block; margin-bottom: 12px; }
+.px-http-demo .row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 70px; gap: 8px; align-items: center; }
+.px-http-demo .person, .px-http-demo .server { padding: 12px 3px; border-radius: 10px; background: #eaf0f8; text-align: center; font-size: 12px; font-weight: 600; }
+.px-http-demo .track { position: relative; min-width: 0; height: 86px; overflow: hidden; }
+.px-http-demo .track::before { content: ''; position: absolute; top: 42px; left: 0; right: 0; border-top: 2px dashed #9eafc5; }
+.px-http-demo .request, .px-http-demo .response { position: absolute; width: 104px; padding: 6px 2px; border-radius: 20px; color: #fff; text-align: center; font-size: 11px; font-weight: 600; white-space: nowrap; opacity: 0; }
+.px-http-demo .request { top: 4px; left: 0; }
+.px-http-demo .response { bottom: 4px; right: 0; }
+.px-http-demo .request::after { content: ' →'; }
+.px-http-demo .response::before { content: '← '; }
+.px-http-demo .get .request, .px-http-demo .get .response { background: #2563eb; }
+.px-http-demo .post .request, .px-http-demo .post .response { background: #c45113; }
+.px-http-demo .get .request { animation: px-http-get-request 10s linear infinite; }
+.px-http-demo .get .response { animation: px-http-get-response 10s linear infinite; }
+.px-http-demo .post .request { animation: px-http-post-request 10s linear infinite; }
+.px-http-demo .post .response { animation: px-http-post-response 10s linear infinite; }
+.prose .px-http-demo .explain { margin: 10px 0 0; font-size: 13px; line-height: 1.7; }
+.px-http-demo:has(.animation-toggle input:checked) :is(.request, .response) { animation-play-state: paused; }
+@keyframes px-http-get-request {
+  0%, 2% { left: 0; opacity: 0; } 5% { left: 0; opacity: 1; }
+  22% { left: calc(100% - 104px); opacity: 1; } 25%, 100% { left: calc(100% - 104px); opacity: 0; }
 }
-.px-http-demo .card strong { display: block; margin-bottom: 12px; }
-.px-http-demo .row {
-  display: grid;
-  grid-template-columns: 75px minmax(110px, 1fr) 75px;
-  gap: 6px;
-  align-items: center;
+@keyframes px-http-get-response {
+  0%, 25% { right: 0; opacity: 0; } 28% { right: 0; opacity: 1; }
+  45% { right: calc(100% - 104px); opacity: 1; } 48%, 100% { right: calc(100% - 104px); opacity: 0; }
 }
-.px-http-demo .person,
-.px-http-demo .server {
-  padding: 12px 4px;
-  border-radius: 10px;
-  background: #eaf0f8;
-  text-align: center;
-  font-size: 12px;
-  font-weight: bold;
+@keyframes px-http-post-request {
+  0%, 50% { left: 0; opacity: 0; } 53% { left: 0; opacity: 1; }
+  70% { left: calc(100% - 104px); opacity: 1; } 73%, 100% { left: calc(100% - 104px); opacity: 0; }
 }
-.px-http-demo .track {
-  position: relative;
-  height: 75px;
-  overflow: hidden;
+@keyframes px-http-post-response {
+  0%, 73% { right: 0; opacity: 0; } 76% { right: 0; opacity: 1; }
+  93% { right: calc(100% - 104px); opacity: 1; } 96%, 100% { right: calc(100% - 104px); opacity: 0; }
 }
-.px-http-demo .track::before {
-  content: "";
-  position: absolute;
-  top: 36px;
-  left: 0;
-  right: 0;
-  border-top: 2px dashed #9eafc5;
-}
-.px-http-demo .request,
-.px-http-demo .response {
-  position: absolute;
-  width: 100px;
-  padding: 6px 2px;
-  border-radius: 20px;
-  color: white;
-  text-align: center;
-  font-size: 11px;
-  font-weight: bold;
-  white-space: nowrap;
-  opacity: 0;
-}
-.px-http-demo .request { top: 2px; left: 0; }
-.px-http-demo .response { bottom: 2px; right: 0; }
-.px-http-demo .get .request,
-.px-http-demo .get .response { background: #2563eb; }
-.px-http-demo .post .request,
-.px-http-demo .post .response { background: #e56b21; }
-.px-http-demo .get .request { animation: get-request 8s linear infinite; }
-.px-http-demo .get .response { animation: get-response 8s linear infinite; }
-.px-http-demo .post .request { animation: post-request 8s linear infinite; }
-.px-http-demo .post .response { animation: post-response 8s linear infinite; }
-.px-http-demo .explain { margin: 10px 0 0; font-size: 13px; line-height: 1.6; }
-
-@keyframes get-request {
-  0%, 3% { left: 0; opacity: 0; }
-  8% { opacity: 1; }
-  22% { left: calc(100% - 100px); opacity: 1; }
-  26%, 100% { left: calc(100% - 100px); opacity: 0; }
-}
-@keyframes get-response {
-  0%, 27% { right: 0; opacity: 0; }
-  31% { opacity: 1; }
-  45% { right: calc(100% - 100px); opacity: 1; }
-  49%, 100% { right: calc(100% - 100px); opacity: 0; }
-}
-@keyframes post-request {
-  0%, 52% { left: 0; opacity: 0; }
-  56% { opacity: 1; }
-  72% { left: calc(100% - 100px); opacity: 1; }
-  76%, 100% { left: calc(100% - 100px); opacity: 0; }
-}
-@keyframes post-response {
-  0%, 77% { right: 0; opacity: 0; }
-  81% { opacity: 1; }
-  94% { right: calc(100% - 100px); opacity: 1; }
-  98%, 100% { right: calc(100% - 100px); opacity: 0; }
+@media (max-width: 480px) {
+  .px-http-demo { padding: 12px; }
+  .px-http-demo .card { padding: 10px; }
+  .px-http-demo .row { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; }
+  .px-http-demo .person, .px-http-demo .server { padding: 12px 0; font-size: 10px; }
+  .px-http-demo .request, .px-http-demo .response { width: 104px; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .px-http-demo .request,
-  .px-http-demo .response {
-    animation: none;
-    opacity: 1;
-  }
+  .px-http-demo .card :is(.request, .response) { animation: none; opacity: 1; }
+  .px-http-demo .request { left: 0; }
+  .px-http-demo .response { right: 0; }
+  .px-http-demo .animation-toggle { display: none; }
 }
 </style>
 </div>
 <div class="px-http-demo">
 <h3 data-ke-size="size23">GET과 POST는 어떤 차이일까?</h3>
-<p class="intro" data-ke-size="size16">먼저 GET이 움직이고, 이어서 POST가 움직인다.</p>
+<p class="demo-intro" data-ke-size="size16">먼저 GET이 움직이고, 이어서 POST가 움직인다.</p><label class="animation-toggle"><input aria-label="GET과 POST 애니메이션 일시정지" type="checkbox"/> 애니메이션 일시정지</label>
 <div class="card get"><b>GET: 화면이나 파일을 요청</b>
 <div class="row">
 <div class="person">💻<br/>브라우저</div>
