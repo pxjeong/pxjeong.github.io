@@ -1,0 +1,128 @@
+---
+layout: post
+title: "EIP 기술 블로그 작성 _ ERC-20"
+date: 2026-12-02T14:23:42+09:00
+categories: ["블로그/기술문서"]
+excerpt: "ERC-20의 등장 배경과 주요 함수 및 USDC 사례를 통해 토큰 표준의 역할을 정리하였다."
+---
+{% raw %}
+<div class="tistory-import"><p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이번 블로그는 앞으로 스마트 컨트랙트와 이더리움 생태계를 공부하다 보면 수 많은 EIP를 접하게 될건데</p>
+<p data-ke-size="size16">그래서 그런 의미로 중요하다고 생각되는 EIP 3개를 각각의 내용으로 기술 블로그 형태로 작성을 할 예정이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">먼저 EIP는 Ethereum Improvement Proposal의 약자로 이더리움 프로토콜, 토큰 표준, 인터페이스, 지갑 동작 방식, 스마트 컨트랙트 설계 방식 등의 대한 제안과 표준을 의미를 한다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이번 블로그의 목표는 단순하게 EIP 문서를 번역을 하는것이 아닌 해당 EIP가 왜 등장을 하게 됐는지, 어떤 문제를 해결 하는지, 실제로 어디에서 사용이 되는지를 함께 분석을 해볼것이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<div aria-label="ERC-20 설명 표" role="region" style="max-width: 100%; overflow-x: auto;" tabindex="0"><table data-ke-align="alignLeft" data-ke-style="style15" style="display: table; width: 100%; min-width: 30rem; table-layout: fixed;">
+<tbody>
+<tr>
+<td><b>순서</b></td>
+<td><b>주제</b></td>
+<td><b>한 문장으로 말하면</b></td>
+</tr>
+<tr>
+<td><span>1</span></td>
+<td><a href="https://eips.ethereum.org/EIPS/eip-20"><span><span><span>ERC-20</span></span></span></a></td>
+<td><span>서로 같은 종류의 토큰을 다루는 규칙</span></td>
+</tr>
+<tr>
+<td><span>2</span></td>
+<td><a href="https://eips.ethereum.org/EIPS/eip-721"><span><span><span>ERC-721</span></span></span></a></td>
+<td><span>하나하나 구별되는 NFT를 다루는 규칙</span></td>
+</tr>
+<tr>
+<td><span>3</span></td>
+<td><a href="https://eips.ethereum.org/EIPS/eip-1155"><span><span><span>ERC-1155</span></span></span></a></td>
+<td><span>여러 종류의 아이템을 한 컨트랙트에서 다루는 규칙</span></td>
+</tr>
+<tr>
+<td><span>4</span></td>
+<td><a href="https://eips.ethereum.org/EIPS/eip-2612"><span><span><span>ERC-2612</span></span></span></a></td>
+<td><span>토큰 사용 승인을 서명으로 전달하는 규칙</span></td>
+</tr>
+<tr>
+<td><span>5</span></td>
+<td><a href="https://eips.ethereum.org/EIPS/eip-1559"><span><span><span>EIP-1559</span></span></span></a></td>
+<td><span>이더리움 거래 수수료를 정하는 방식</span></td>
+</tr>
+</tbody>
+</table></div>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이렇게 중요하다고 생각한 5개를 골랐고 이중에서 순서 3번까지만 블로그에 정리를 할거고 나중에 시간이 있으면 나머지 2개까지 정리를 할 생각이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">먼저 ERC-20부터 봐보자</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26">ERC-20은 무엇일까? 이더리움 토큰이 같은 방식으로 움직이는 이유</h2>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">이더리움 지갑을 열어 보면 ETH 외에도 USDC처럼 다양한 토큰들이 보인다. 만든 곳이 서로 다른데도 지갑은 잔액을 보여주고 </p>
+<p data-ke-size="size16">전송 버튼으로 토큰을 보낼 수 있다. 이게 어떻게 가능한걸까?...</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그 이유 중 하나가 이번에 정리할 ERC-20이다. ERC-20은 이더리움에서 토큰을 만들 때 딸르 수 있는 공동 규칙이다.</p>
+<p data-ke-size="size16">토큰을 만든 사람이 달라도 지갑과 앱이 정해진 방식으로 토큰에 요청을 보낼 수 있게 해준다.</p>
+<h3 data-ke-size="size23"> </h3>
+<h3 data-ke-size="size23">토큰에 공동 규칙이 왜 필요할까?</h3>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">토큰마다 잔액을 확인을 하거나 전송하는 방법이 모두 다르다고 생각을 해보자. 지갑은 새 토큰이 나올 때마다 사용법을 따로 배워야한다,. 거래소나 다른 앱도 마찬가지.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">ERC-20은 이런 불편을 줄이기 위해서 토큰이 제공할 기능의 이름과 작동 방식을 정했다. 예를 들면 여러 회사가 만든 기기를 같은 타입의 충전기로 연결 할 수 있게 하는 것과 비슷하다. 덕분에 새로운 토큰도 ERC-20 규칙을 따르면 기존 지갑과 앱에서 다루기 쉬워진다.</p>
+<h3 data-ke-size="size23"> </h3>
+<h3 data-ke-size="size23">꼭 알아둘 기능 네 가지</h3>
+<p data-ke-size="size16">찾아보니 중요한 함수들이 눈에 보인다 이걸 표로 정리 해보았다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<div aria-label="ERC-20 설명 표" role="region" style="max-width: 100%; overflow-x: auto;" tabindex="0"><table data-ke-align="alignLeft" data-ke-style="style15" style="display: table; width: 100%; min-width: 30rem; table-layout: fixed;">
+<tbody>
+<tr style="height: 18px;">
+<td><b>함수</b></td>
+<td><b>하는 일</b></td>
+</tr>
+<tr style="height: 21px;">
+<td>balanceOf</td>
+<td><span>특정 주소가 가진 토큰 수량을 확인한다</span></td>
+</tr>
+<tr style="height: 21px;">
+<td>transfer</td>
+<td><span>내 토큰을 다른 주소로 보낸다</span></td>
+</tr>
+<tr style="height: 21px;">
+<td>approve</td>
+<td><span>다른 주소나 컨트랙트가 내 토큰을 사용할 수 있도록 한도를 정한다</span></td>
+</tr>
+<tr style="height: 21px;">
+<td>transferFrom</td>
+<td><span>승인받은 쪽이 정해진 한도 안에서 토큰을 옮긴다</span></td>
+</tr>
+</tbody>
+</table></div>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">여기서 transfer과 transferFrom의 차이가 처음엔 헷갈릴 수 있는데 친구에게 직접 토큰을 보내는것은 transfer에 가깝다.</p>
+<p data-ke-size="size16">반면에 토큰 교환 앱이 내 토큰을 사용해야 한다면 먼저 approve로 권한을 주고 앱의 컨트랙트가 transferFrom을 사용하는 방식이다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">그래서 디파이 앱을 쓰다 보면 본격적인 교환 전에 <b>토큰 승인</b> 단계가 나타난다. 이 버튼은 단순한 확인 버튼이 아닌 특정 대상에게 내 토큰을 사용할 권한을 주는 동작이다.</p>
+<p data-ke-size="size16"> </p>
+<h4 data-ke-size="size20"><b>실제 사례 : 이더리움의 USDC</b></h4>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">USDC 발행사 Circle은 이더리움의 USDC를 ERC-20 토큰으로 소개한다. USDC를 지원하는 지갑이나 앱은 ERC-20의 공통 기능을 이용을 해서 잔액을 조회하고 전송을 처리 할 수 있다.</p>
+<p data-ke-size="size16">여기서 구분할 점이 있는데 ETH는 이더리움 네트워크의 기본 자산이다. 그리고 USDC는 이더리움 위에 토큰 컨트랙트가 관리를 하는 자산이다. USDC를 보낼 때도 이더리움에서 거래를 실행하므로 가스비는 일반적으로 ETH로 낸다.</p>
+<p data-ke-size="size16">지갑에 USDC만 있고 ETH가 없다면 전송이 막히는 상황이 생긴다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"><br/>ERC-20이면 모두 다 안전할까?</p>
+<p data-ke-size="size16">ERC-20은 토큰의 공통 사용 밥법을 정한다 토큰의 가치나 발행 주제의 신뢰성까지 보장하지는 않는다. 같은 ERC-20 토큰이라도 누가 발행했는지, 어떤 기능을 추가 했는지는 따로 살펴봐야한다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16">승인할 때도 주의가 필요하다고 써있다. approve엔 상대가 사용할 수 있는 수량이 들어가는데 내가 의도한 앱의 컨트랙트가 맞는지 승인 수량이 적절한지 확인 해보는 습관이 필요할거 같다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<h2 data-ke-size="size26">마치며</h2>
+<p data-ke-size="size16">ERC-20을 공부를 하면서 가장 크게 이해한 것은 토큰 표준이 새로운 화폐를 만드는 공식이라기보단 서로 다른 앱이 토큰을 다룰 수 있게 하는 공통 언어? 라는 점인거다. 다음에 지갑에서 토큰 잔액을 보거나 앱에서 승인 요청을 만남녀 화면 뒤에서 어떤 기능이 쓰이는지 조금 더 잘 이해 할 수 있을거 같다.</p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"> </p>
+<p data-ke-size="size16"><b><span>참고 자료:</span></b><span> </span><a href="https://eips.ethereum.org/EIPS/eip-20"><span><span><span>ERC-20 공식 문서</span></span></span></a><span>, </span><a href="https://www.circle.com/multi-chain-usdc/ethereum"><span><span><span>Circle의 이더리움 USDC 소개</span></span></span></a></p>
+<p data-ke-size="size16"> </p></div>
+{% endraw %}
